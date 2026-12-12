@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ChapterQueue v5.0</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="sticky-head">
+    <div class="topbar">
+      <div class="brand-row">
+        <div class="brand">ChapterQueue v5.0</div>
+        <span id="runBadge" class="badge">Idle</span>
+      </div>
+      <div class="fiction-bar">
+        <input id="fictionInput" type="text" placeholder="Royal Road Fiction ID or URL (e.g. 192807)" />
+        <button id="detectBtn" class="small" title="Detect from open Royal Road tab">Detect</button>
+        <button id="openRrBtn" class="small" title="Open Royal Road Add New Chapter">Open RR ↗</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="import">1. Import</button>
+      <button class="tab-btn" data-tab="schedule">2. Schedule</button>
+      <button class="tab-btn" data-tab="notes">3. Notes</button>
+      <button class="tab-btn" data-tab="diag">4. Safety</button>
+    </div>
+
+    <div id="liveBar" class="live-bar">
+      <div class="live-row">
+        <span id="liveStatusText" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Running...</span>
+        <span id="liveProgressLabel" class="muted">0 / 0</span>
+      </div>
+      <div class="progress-track"><div id="liveProgressFill" class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="bannerWrap" class="banner-wrap"></div>
+
+  <!-- TAB 1: IMPORT / PASTE -->
+  <div id="tab-import" class="tab-pane active">
+    <div class="card">
+      <h3>Import Google Drive Folder (.zip) or Multiple Files (.docx / .txt / .md)</h3>
+      <div id="dropzone" class="dropzone">
+        <strong>Click or Drop .zip / Folder / Multiple .docx or .txt Files</strong>
+        <span class="muted">Full ZIP64 support • 1 file = 1 separate chapter (sorted numerically: Ch 37, 38 ... 59 ... 169)</span>
+      </div>
+      <input id="fileInput" type="file" multiple accept=".zip,.docx,.txt,.md,.html,.htm" style="display:none" />
+      <div id="fileStatus" class="muted" style="margin-top:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Or Paste Text (Auto-Splits Multi-Chapter Manuscripts)</h3>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Split Mode</label>
+          <select id="splitMode">
+            <option value="auto" selected>Auto-Detect Chapters (Recommended)</option>
+            <option value="headings">Split by "Chapter N" / Roman Headings</option>
+            <option value="dividers">Split by === / --- / *** Dividers</option>
+            <option value="blanklines">Split by 3+ Blank Lines</option>
+            <option value="single">Force Single Chapter</option>
+            <option value="custom">Custom Regex</option>
+          </select>
+        </div>
+        <div>
+          <label class="fld">Starting Chapter #</label>
+          <input id="pasteStartNum" type="number" min="0" value="59" />
+        </div>
+      </div>
+      <div id="customRegexWrap" style="display:none; margin-bottom:8px;">
+        <label class="fld">Custom Split Regex</label>
+        <input id="customRegex" type="text" placeholder="^Chapter\s+\d+" />
+      </div>
+      <label style="display:flex; align-items:center; gap:6px; margin-bottom:8px; font-size:12px;">
+        <input id="stripMarkers" type="checkbox" checked style="width:auto;" />
+        Auto-strip <code>===</code> and <code>END OF CHAPTER</code> markers
+      </label>
+      <textarea id="pasteArea" rows="6" placeholder="Paste one or many chapters here... ChapterQueue splits them automatically so it never dumps everything into one chapter."></textarea>
+      <div id="pastePreview" class="muted" style="margin:6px 0;"></div>
+      <div id="pasteWarn" class="warn-box" style="display:none; margin-top:6px;"></div>
+      <div class="row" style="margin-top:8px; margin-bottom:0;">
+        <button id="addToQueueBtn" class="primary" style="width:100%;">+ Add Split Chapters to Queue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SCHEDULE & AUTONOMOUS RUNNER -->
+  <div id="tab-schedule" class="tab-pane">
+    <div class="kpis">
+      <div class="kpi"><b id="kpiTotal">0</b><span>Total</span></div>
+      <div class="kpi"><b id="kpiPending">0</b><span>Pending</span></div>
+      <div class="kpi"><b id="kpiDone">0</b><span>Done</span></div>
+      <div class="kpi"><b id="kpiSkipped">0</b><span>Skipped</span></div>
+      <div class="kpi err-kpi"><b id="kpiErr">0</b><span>Errors</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Schedule Rules (Auto-Applies Live)</h3>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Start From Chapter #</label>
+          <input id="startFromChapter" type="number" min="0" value="1" />
+        </div>
+        <div>
+          <label class="fld">End At Chapter # (0 = All)</label>
+          <input id="endAtChapter" type="number" min="0" value="0" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="fld">First Release Date</label>
+          <input id="startDate" type="date" />
+        </div>
+        <div>
+          <label class="fld">Release Time (Local)</label>
+          <input id="startTime" type="time" value="18:00" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Cadence Mode</label>
+          <select id="cadenceMode">
+            <option value="weekdays">Chapters per Weekday</option>
+            <option value="interval">Every N Hours</option>
+          </select>
+        </div>
+        <div id="sameDayGapWrap">
+          <label class="fld">Gap If &gt;1/Day (Hours)</label>
+          <input id="sameDayGapHours" type="number" min="1" max="23" value="6" />
+        </div>
+        <div id="intervalWrap" style="display:none;">
+          <label class="fld">Interval (Hours)</label>
+          <input id="intervalHours" type="number" min="1" value="24" />
+        </div>
+      </div>
+      <div id="weekdaysWrap" class="weekdays">
+        <div class="wd-cell"><span>MON</span><input id="wd-mon" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>TUE</span><input id="wd-tue" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>WED</span><input id="wd-wed" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>THU</span><input id="wd-thu" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>FRI</span><input id="wd-fri" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>SAT</span><input id="wd-sat" type="number" min="0" max="10" value="1" /></div>
+        <div class="wd-cell"><span>SUN</span><input id="wd-sun" type="number" min="0" max="10" value="1" /></div>
+      </div>
+      <div id="scheduleSummary" class="muted" style="margin-bottom:6px;"></div>
+      <div id="scheduleWarn" class="warn-box" style="display:none; margin-bottom:6px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Autonomous Runner (One Chapter At A Time)</h3>
+      <div class="row">
+        <select id="actionMode">
+          <option value="schedule" selected>Auto-Schedule All Chapters (Save &amp; Schedule / Draft — NEVER Publish)</option>
+          <option value="draft">Auto-Save All Chapters as Drafts</option>
+          <option value="dryrun">Dry-Run (Fill 1 Chapter Only, No Submit)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-bottom:6px;">
+        <button id="startRunBtn" class="success">▶ Auto-Schedule All</button>
+        <button id="pauseRunBtn">⏸ Pause</button>
+        <button id="stopRunBtn" class="danger">⏹ Stop</button>
+      </div>
+      <div class="row" style="margin-bottom:6px;">
+        <button id="testFillActiveBtn" class="small" style="width:100%;">Test Fill Currently Open RR Tab (No Submit)</button>
+      </div>
+      <div id="runLog" class="log-box">Ready.</div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:6px;">
+        <input id="searchQueue" type="text" placeholder="Filter chapters..." />
+        <button id="resetErrorsBtn" class="small">Reset Errors</button>
+        <button id="clearQueueBtn" class="small danger">Clear</button>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+      <div class="row" style="margin-top:8px; margin-bottom:0; justify-content:space-between;">
+        <button id="prevPageBtn" class="small">← Prev</button>
+        <span id="pageInfo" class="muted" style="text-align:center;">Page 1 / 1</span>
+        <button id="nextPageBtn" class="small">Next →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: AUTHOR NOTES -->
+  <div id="tab-notes" class="tab-pane">
+    <div class="card">
+      <h3>Pre-Chapter Author Note (Optional HTML/Text)</h3>
+      <textarea id="preNoteHtml" rows="4" placeholder="Shown above every chapter..."></textarea>
+    </div>
+    <div class="card">
+      <h3>Post-Chapter Author Note (Optional HTML/Text)</h3>
+      <textarea id="postNoteHtml" rows="4" placeholder="Shown below every chapter..."></textarea>
+    </div>
+    <div class="card">
+      <h3>Advance-Chapter / Patreon Footer</h3>
+      <textarea id="advanceFooterHtml" rows="3" placeholder="e.g. Read 20 chapters ahead..."></textarea>
+      <div class="row" style="margin-top:8px; margin-bottom:0;">
+        <label class="fld" style="margin:0;">Append every N chapters</label>
+        <input id="advanceFooterEvery" type="number" min="1" value="1" style="max-width:90px;" />
+      </div>
+    </div>
+    <button id="saveNotesBtn" class="primary" style="width:100%;">Save Notes</button>
+  </div>
+
+  <!-- TAB 4: DIAGNOSTICS & SAFETY -->
+  <div id="tab-diag" class="tab-pane">
+    <div class="card">
+      <h3>Royal Road Page Scanner</h3>
+      <p class="muted" style="margin-top:0;">Open your Royal Road <b>Add New Chapter</b> page, then scan to confirm every selector matches.</p>
+      <div class="row" style="margin-bottom:8px;"><button id="scanTabBtn" class="primary">Scan Active RR Tab</button><button id="copyDebugBtn">Copy Debug JSON</button></div>
+      <div id="scanResults"></div>
+    </div>
+
+    <div class="card">
+      <h3>Safety &amp; Selector Overrides</h3>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Date Format</label>
+          <select id="dateFormat">
+            <option value="auto">Auto-Detect (RR: YYYY-MM-DD HH:mm)</option>
+            <option value="ymd_hm">YYYY-MM-DD HH:mm</option>
+            <option value="iso_local">YYYY-MM-DDTHH:mm</option>
+            <option value="mdy_ampm">MM/DD/YYYY h:mm AM/PM</option>
+            <option value="dmy_hm">DD/MM/YYYY HH:mm</option>
+          </select>
+        </div>
+        <div>
+          <label class="fld">Cooldown Between Chapters (sec)</label>
+          <input id="cooldownSec" type="number" min="3" max="120" value="5" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Max Chapters Per Run (0 = Unlimited)</label>
+          <input id="maxPerRun" type="number" min="0" max="1000" value="250" />
+        </div>
+        <div>
+          <label class="fld">Scheduled Release Selector</label>
+          <input id="selSchedule" type="text" placeholder='Auto (input[name="ScheduledRelease"])' />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="fld">Title Input Selector</label>
+          <input id="selTitle" type="text" placeholder="Auto (#Title)" />
+        </div>
+        <div>
+          <label class="fld">Schedule / Save Draft Btn Selector</label>
+          <input id="selScheduleBtn" type="text" placeholder="Auto (Save & Schedule / Save Draft)" />
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <button id="saveSafetyBtn" class="primary">Save Settings</button>
+        <button id="clearLedgerBtn" class="small danger">Reset Duplicate Ledger</button>
+      </div>
+    </div>
+
+    <div id="controlsCard" class="card" style="display:none;">
+      <h3>Detected Page Controls (1-Click Bind)</h3>
+      <div id="detectedControls" style="max-height:220px; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script src="db.js"></script>
+  <script src="zip_docx.js"></script>
+  <script src="splitter.js"></script>
+  <script src="scheduler.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

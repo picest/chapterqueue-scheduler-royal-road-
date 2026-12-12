@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "ChapterQueue v5 \u2014 Royal Road Safe Auto-Scheduler",
+  "version": "5.0.0",
+  "description": "Zero-Accidental-Publish autonomous Royal Road chapter scheduler. Uses Save & Schedule / Save Draft (NEVER Publish Chapter) with FormData submit-guard.",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.royalroad.com/*",
+    "https://royalroad.com/*"
+  ],
+  "action": {
+    "default_title": "Open ChapterQueue v4 Side Panel",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
