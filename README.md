@@ -1,4 +1,4 @@
-# chapterqueue-scheduler-royal-road-
+# chapterqueue-scheduler-royal-road-(Royal Road mass scheduler)
 # ChapterQueue v5 — Royal Road Safe Auto-Scheduler
 
 Unofficial Chrome/Brave extension (Manifest V3) that splits `.zip`, `.docx`, `.txt`, `.md`, `.html`, or pasted text locally and schedules chapters one by one on Royal Road using `Save & Schedule` / `Save Draft` (never `Publish Chapter`). need to open devloper mode 
